@@ -87,14 +87,23 @@ if [ $DEBUG == true ]; then
         echo "Multi Version: $MULTI_VERSION"
 fi
 
-PREPROC_PATH="$BUILD_PATH/preproc/ctags_target_for_gcc_minus_e.cpp"
+# The firmwareFlag_ names defined by Binary_Signature.ino for the options in use: from the
+# preprocessed sketch, or from the symbols of the compiled sketch with the arduino-cli
+# versions that don't write that file any more
+FLAGS_PATH="$BUILD_PATH/preproc/ctags_target_for_gcc_minus_e.cpp"
+if [ ! -e "$FLAGS_PATH" ]; then
+        FLAGS_PATH="$BUILD_PATH/sketch/$PROJECT_NAME.cpp.o"
+fi
+FIRMWARE_FLAGS=$(LC_ALL=C grep -a -o 'firmwareFlag_[A-Za-z0-9_]*' "$FLAGS_PATH" | sort -u)
+if [ -z "$FIRMWARE_FLAGS" ]; then
+        echo "WARNING: no firmware flags found in $FLAGS_PATH: the signature will be wrong and radios may refuse the firmware" >&2
+fi
 
 # Find the channel order
 SIG_CHANNEL_ORDER=11111
-grep -q firmwareFlag_ChannelOrder $PREPROC_PATH
+grep -q firmwareFlag_ChannelOrder <<< "$FIRMWARE_FLAGS"
 if [ $? -eq 0 ]; then
-        CHANNEL_ORDER_LINE=$(grep firmwareFlag_ChannelOrder $PREPROC_PATH)
-        CHANNEL_ORDER_STRING=`echo "$CHANNEL_ORDER_LINE" | sed 's/.* firmwareFlag_ChannelOrder_\([AETR][AETR][AETR][AETR]\) .*/\1/'`
+        CHANNEL_ORDER_STRING=$(sed -n 's/^firmwareFlag_ChannelOrder_\([AETR][AETR][AETR][AETR]\)$/\1/p' <<< "$FIRMWARE_FLAGS")
         CHANNEL_ORDER_BITS=$(ChannelOrderBitsFromString)
         if [ "x$CHANNEL_ORDER_BITS" != "x" ]; then
                 SIG_CHANNEL_ORDER=$(ChannelOrderBitsFromString)
@@ -106,31 +115,31 @@ if [ $DEBUG == true ]; then
 fi
 
 SIG_CHECK_FOR_BOOTLOADER=0
-grep -q firmwareFlag_CHECK_FOR_BOOTLOADER $PREPROC_PATH
+grep -qx firmwareFlag_CHECK_FOR_BOOTLOADER <<< "$FIRMWARE_FLAGS"
 if [ $? -eq 0 ]; then
         SIG_CHECK_FOR_BOOTLOADER=1
 fi
 
 SIG_INVERT_TELEMETRY=0
-grep -q firmwareFlag_INVERT_TELEMETRY $PREPROC_PATH
+grep -qx firmwareFlag_INVERT_TELEMETRY <<< "$FIRMWARE_FLAGS"
 if [ $? -eq 0 ]; then
         SIG_INVERT_TELEMETRY=1
 fi
 
 SIG_MULTI_STATUS=0
-grep -q firmwareFlag_MULTI_STATUS $PREPROC_PATH
+grep -qx firmwareFlag_MULTI_STATUS <<< "$FIRMWARE_FLAGS"
 if [ $? -eq 0 ]; then
         SIG_MULTI_STATUS=1
 fi
 
 SIG_MULTI_TELEMETRY=0
-grep -q firmwareFlag_MULTI_TELEMETRY $PREPROC_PATH
+grep -qx firmwareFlag_MULTI_TELEMETRY <<< "$FIRMWARE_FLAGS"
 if [ $? -eq 0 ]; then
         SIG_MULTI_TELEMETRY=1
 fi
 
 SIG_DEBUG_SERIAL=0
-grep -q firmwareFlag_DEBUG_SERIAL $PREPROC_PATH
+grep -qx firmwareFlag_DEBUG_SERIAL <<< "$FIRMWARE_FLAGS"
 if [ $? -eq 0 ]; then
         SIG_DEBUG_SERIAL=1
 fi
@@ -141,15 +150,15 @@ if [ $SIG_MULTI_TYPE == 01 ]; then
         MCU_STM32F103C8=false;
         MULTI_5IN1_INTERNAL=false
 
-        grep -q firmwareFlag_MCU_STM32F103CB $PREPROC_PATH
+        grep -qx firmwareFlag_MCU_STM32F103CB <<< "$FIRMWARE_FLAGS"
         if [ $? -eq 0 ]; then
                 MCU_STM32F103CB=true;
         fi
-        grep -q firmwareFlag_MCU_STM32F103C8 $PREPROC_PATH
+        grep -qx firmwareFlag_MCU_STM32F103C8 <<< "$FIRMWARE_FLAGS"
         if [ $? -eq 0 ]; then
                 MCU_STM32F103C8=true;
         fi
-        grep -q firmwareFlag_MULTI_5IN1_INTERNAL $PREPROC_PATH
+        grep -qx firmwareFlag_MULTI_5IN1_INTERNAL <<< "$FIRMWARE_FLAGS"
         if [ $? -eq 0 ]; then
                 MULTI_5IN1_INTERNAL=true;
         fi
